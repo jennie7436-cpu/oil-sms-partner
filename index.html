@@ -33,6 +33,9 @@
   .warn { background:#fff7d6; border:1px solid #e8cf62; border-radius:8px; padding:8px 10px; font-size:13px; margin-bottom:8px; }
   .oiltitle { font-size:18px; font-weight:bold; margin:20px 0 8px; color:var(--main); }
   .hint { font-size:13px; color:#6b6358; }
+  .search { width:100%; font-family:inherit; font-size:16px; padding:10px 12px; border:1px solid var(--line); border-radius:10px; margin-bottom:8px; }
+  .grp { width:100%; font-size:13px; font-weight:bold; color:#8a7a62; margin:10px 0 0; }
+  #picked { margin:0 0 8px; }
   .add input, .add textarea { width:100%; font-family:inherit; font-size:15px; padding:10px; border:1px solid var(--line); border-radius:8px; margin-bottom:8px; }
   .add textarea { min-height:140px; }
 </style>
@@ -45,6 +48,8 @@
 
   <div class="box">
     <h2>① 고객이 구매한 오일·제품 (여러 개 고를 수 있어요)</h2>
+    <input id="q" class="search" placeholder="🔍 이름으로 찾기 (예: 라벤더)" autocomplete="off">
+    <div id="picked" class="hint"></div>
     <div class="chips" id="chips"></div>
   </div>
 
@@ -55,6 +60,7 @@
 </div>
 
 <script src="오일글.js"></script>
+<script src="오일글-자동.js"></script>
 <script>
 const D = window.SMS_DATA;
 const EDIT = !!D.editable;
@@ -77,22 +83,54 @@ if (D.notice) {
   n.firstChild.innerHTML = D.notice;
 }
 
-function buildChips() {
-  chips.innerHTML = '';
-  allOils().forEach((o, i) => {
-    const label = document.createElement('label');
-    label.className = 'chip' + (selected.includes(i) ? ' on' : '');
-    label.innerHTML = '<input type="checkbox" value="' + i + '"><span></span>';
-    label.querySelector('span').textContent = o.name;
-    label.querySelector('input').checked = selected.includes(i);
-    label.querySelector('input').addEventListener('change', () => {
-      selected = [...chips.querySelectorAll('input:checked')].map(x => +x.value);
-      chips.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c.querySelector('input').checked));
-      render();
-    });
-    chips.appendChild(label);
+function groupOf(o) { return o.group || (o.custom ? '내가 추가한 것' : '싱글 오일'); }
+const GROUP_ORDER = ['싱글 오일', '블렌딩 오일·제품', '내가 추가한 것'];
+
+function updatePicked() {
+  const list = allOils();
+  document.getElementById('picked').textContent = selected.length ? '고른 것: ' + selected.map(i => list[i].name).join(', ') : '';
+}
+
+function applyFilter() {
+  const q = document.getElementById('q').value.trim().replace(/\s+/g, '');
+  chips.querySelectorAll('.chip').forEach(c => {
+    const hit = !q || c.dataset.name.replace(/\s+/g, '').includes(q) || c.classList.contains('on');
+    c.style.display = hit ? '' : 'none';
+  });
+  chips.querySelectorAll('.grp').forEach(g => {
+    let n = g.nextElementSibling, any = false;
+    while (n && !n.classList.contains('grp')) { if (n.style.display !== 'none') any = true; n = n.nextElementSibling; }
+    g.style.display = any ? '' : 'none';
   });
 }
+
+function buildChips() {
+  chips.innerHTML = '';
+  const list = allOils();
+  const groups = {};
+  list.forEach((o, i) => { (groups[groupOf(o)] = groups[groupOf(o)] || []).push(i); });
+  Object.keys(groups).sort((a, b) => (GROUP_ORDER.indexOf(a) + 99) % 99 - (GROUP_ORDER.indexOf(b) + 99) % 99).forEach(g => {
+    const h = document.createElement('div'); h.className = 'grp'; h.textContent = g; chips.appendChild(h);
+    groups[g].sort((a, b) => list[a].name.localeCompare(list[b].name, 'ko')).forEach(i => {
+      const o = list[i];
+      const label = document.createElement('label');
+      label.className = 'chip' + (selected.includes(i) ? ' on' : '');
+      label.dataset.name = o.name;
+      label.innerHTML = '<input type="checkbox"><span></span>';
+      label.querySelector('span').textContent = o.name;
+      label.querySelector('input').checked = selected.includes(i);
+      label.querySelector('input').addEventListener('change', e => {
+        if (e.target.checked) { if (!selected.includes(i)) selected.push(i); }
+        else selected = selected.filter(x => x !== i);
+        label.classList.toggle('on', e.target.checked);
+        updatePicked(); render();
+      });
+      chips.appendChild(label);
+    });
+  });
+  updatePicked(); applyFilter();
+}
+document.getElementById('q').addEventListener('input', applyFilter);
 
 async function copyText(text) {
   try { await navigator.clipboard.writeText(text); }
@@ -152,14 +190,14 @@ function card(id, label, original) {
   return d;
 }
 
-function imageCard(oil) {
+function imageCard(oil, path, idx, total) {
   counter++;
   const d = document.createElement('div');
   d.className = 'box card';
   d.innerHTML = '<div class="step"><span class="num">' + counter + '</span><span class="lbl"></span></div>';
-  d.querySelector('.lbl').textContent = oil.name + ' 이미지 (사진으로 먼저 보내세요)';
+  d.querySelector('.lbl').textContent = oil.name + ' 이미지' + (total > 1 ? ' (' + (idx + 1) + '/' + total + ')' : '') + ' (사진으로 먼저 보내세요)';
   const w = document.createElement('div'); w.className = 'imgwrap';
-  const img = new Image(); img.src = oil.image; img.alt = oil.name + ' 이미지';
+  const img = new Image(); img.src = path; img.alt = oil.name + ' 이미지';
   img.onerror = () => { w.innerHTML = '<div class="noimg">이미지 파일이 아직 없어요.</div>'; };
   w.appendChild(img);
   const note = document.createElement('div'); note.className = 'hint';
@@ -176,7 +214,8 @@ function render() {
     const o = list[i];
     const t = document.createElement('div'); t.className = 'oiltitle'; t.textContent = '🌿 ' + o.name;
     out.appendChild(t);
-    if (o.image) out.appendChild(imageCard(o));
+    const pics = o.images || (o.image ? [o.image] : []);
+    pics.forEach((pth, k) => out.appendChild(imageCard(o, pth, k, pics.length)));
     o.parts.forEach((p, j) => out.appendChild(card((o.custom ? 'c:' : 'o:') + o.name + '|' + j, o.name + ' · ' + p.label, p.text)));
     if (o.custom) {
       const del = document.createElement('button'); del.className = 'ghost'; del.textContent = '🗑 이 항목 지우기';
