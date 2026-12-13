@@ -40,11 +40,11 @@
 <body>
 <div class="wrap">
   <h1>🌿 도테라 오일/제품 문자 도우미</h1>
-  <div class="sub">손님이 산 오일·제품을 고르면, 보낼 순서대로 문자가 나와요. 위에서부터 <b>[복사]</b>를 누르고 문자 앱에 붙여넣어 보내세요.</div>
+  <div class="sub">고객이 산 오일·제품을 고르면, 보낼 순서대로 문자가 나와요. 위에서부터 <b>[복사]</b>를 누르고 문자 앱에 붙여넣어 보내세요.</div>
   <div id="notice"></div>
 
   <div class="box">
-    <h2>① 손님이 구매한 오일·제품 (여러 개 고를 수 있어요)</h2>
+    <h2>① 고객이 구매한 오일·제품 (여러 개 고를 수 있어요)</h2>
     <div class="chips" id="chips"></div>
   </div>
 
@@ -201,7 +201,7 @@ if (EDIT) {
   a.innerHTML = '<div class="box add"><h2>➕ 내 오일·제품 글 추가</h2>' +
     '<div class="hint" style="margin-bottom:8px">샘플에 없는 오일·제품은 여기서 내 글로 추가해요. 이 휴대폰(이 브라우저)에만 저장돼요.</div>' +
     '<input id="addName" placeholder="이름 (예: 라벤더)">' +
-    '<textarea id="addText" placeholder="손님께 보낼 효능·활용법 글"></textarea>' +
+    '<textarea id="addText" placeholder="고객께 보낼 효능·활용법 글"></textarea>' +
     '<button class="copy" id="addBtn">추가하기</button></div>';
   document.getElementById('addBtn').onclick = () => {
     const name = document.getElementById('addName').value.trim();
