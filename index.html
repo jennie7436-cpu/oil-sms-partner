@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>도테라 오일/제품 문자 도우미</title>
+<style>
+  :root { --main:#e8871e; --bg:#fbf7f1; --ink:#2b2b2b; --line:#e6dccd; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family:'Malgun Gothic','Apple SD Gothic Neo',sans-serif; background:var(--bg); color:var(--ink); line-height:1.6; }
+  .wrap { max-width:640px; margin:0 auto; padding:16px 14px 80px; }
+  h1 { font-size:21px; margin:8px 0 4px; }
+  .sub { color:#6b6358; font-size:14px; margin-bottom:16px; }
+  .box { background:#fff; border:1px solid var(--line); border-radius:14px; padding:14px; margin-bottom:14px; }
+  .box h2 { font-size:16px; margin:0 0 8px; }
+  .notice { background:#eef6ff; border-color:#bcd7f5; font-size:14px; }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; }
+  .chip { display:flex; align-items:center; gap:6px; padding:10px 14px; border:2px solid var(--line); border-radius:999px; background:#fff; font-size:16px; cursor:pointer; user-select:none; }
+  .chip.on { border-color:var(--main); background:#fff3e2; font-weight:bold; }
+  .chip input { display:none; }
+  .step { display:flex; align-items:center; gap:8px; font-weight:bold; font-size:15px; margin:0 0 8px; }
+  .num { background:var(--main); color:#fff; border-radius:50%; width:26px; height:26px; display:inline-flex; align-items:center; justify-content:center; font-size:13px; flex:none; }
+  .msg { white-space:pre-wrap; background:#f6f1e8; border-radius:10px; padding:12px; font-size:15px; max-height:260px; overflow:auto; margin-bottom:10px; word-break:break-all; }
+  textarea.edit { width:100%; min-height:220px; font-family:inherit; font-size:15px; line-height:1.6; padding:10px; border:2px solid var(--main); border-radius:10px; margin-bottom:10px; }
+  button { font-family:inherit; font-size:16px; border:0; border-radius:10px; padding:12px 18px; cursor:pointer; }
+  .copy { background:var(--main); color:#fff; font-weight:bold; width:100%; }
+  .copy.done { background:#3a9d5d; }
+  .ghost { background:#eee; color:#333; font-size:14px; padding:8px 12px; margin-top:6px; }
+  .row { display:flex; gap:8px; margin-top:8px; flex-wrap:wrap; }
+  .card.sent { opacity:.55; }
+  .imgwrap img { max-width:100%; border-radius:10px; display:block; margin-bottom:10px; }
+  .noimg { background:#fff3e2; border:1px dashed var(--main); border-radius:10px; padding:12px; font-size:14px; margin-bottom:10px; }
+  .warn { background:#fff7d6; border:1px solid #e8cf62; border-radius:8px; padding:8px 10px; font-size:13px; margin-bottom:8px; }
+  .oiltitle { font-size:18px; font-weight:bold; margin:20px 0 8px; color:var(--main); }
+  .hint { font-size:13px; color:#6b6358; }
+  .add input, .add textarea { width:100%; font-family:inherit; font-size:15px; padding:10px; border:1px solid var(--line); border-radius:8px; margin-bottom:8px; }
+  .add textarea { min-height:140px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🌿 도테라 오일/제품 문자 도우미</h1>
+  <div class="sub">손님이 산 오일·제품을 고르면, 보낼 순서대로 문자가 나와요. 위에서부터 <b>[복사]</b>를 누르고 문자 앱에 붙여넣어 보내세요.</div>
+  <div id="notice"></div>
+
+  <div class="box">
+    <h2>① 손님이 구매한 오일·제품 (여러 개 고를 수 있어요)</h2>
+    <div class="chips" id="chips"></div>
+  </div>
+
+  <div id="out"></div>
+  <button class="ghost" id="reset" style="display:none">모두 '안 보냄'으로 되돌리기</button>
+
+  <div id="addBox"></div>
+</div>
+
+<script src="오일글.js"></script>
+<script>
+const D = window.SMS_DATA;
+const EDIT = !!D.editable;
+const KEY = D.storageKey || 'smsHelper';
+const chips = document.getElementById('chips');
+const out = document.getElementById('out');
+const resetBtn = document.getElementById('reset');
+let selected = [];
+
+function load(k, def) { try { const v = localStorage.getItem(KEY + ':' + k); return v ? JSON.parse(v) : def; } catch (e) { return def; } }
+function save(k, v) { try { localStorage.setItem(KEY + ':' + k, JSON.stringify(v)); } catch (e) {} }
+
+let edits = load('edits', {});
+let custom = load('custom', []);
+function allOils() { return D.oils.concat(custom); }
+
+if (D.notice) {
+  const n = document.getElementById('notice');
+  n.innerHTML = '<div class="box notice"></div>';
+  n.firstChild.innerHTML = D.notice;
+}
+
+function buildChips() {
+  chips.innerHTML = '';
+  allOils().forEach((o, i) => {
+    const label = document.createElement('label');
+    label.className = 'chip' + (selected.includes(i) ? ' on' : '');
+    label.innerHTML = '<input type="checkbox" value="' + i + '"><span></span>';
+    label.querySelector('span').textContent = o.name;
+    label.querySelector('input').checked = selected.includes(i);
+    label.querySelector('input').addEventListener('change', () => {
+      selected = [...chips.querySelectorAll('input:checked')].map(x => +x.value);
+      chips.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c.querySelector('input').checked));
+      render();
+    });
+    chips.appendChild(label);
+  });
+}
+
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); }
+  catch (e) {
+    const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t);
+    t.select(); document.execCommand('copy'); t.remove();
+  }
+}
+
+let counter = 0;
+function card(id, label, original) {
+  counter++;
+  const n = counter;
+  const d = document.createElement('div');
+  d.className = 'box card';
+  const cur = () => (edits[id] !== undefined ? edits[id] : original);
+  function draw(editing) {
+    d.innerHTML = '<div class="step"><span class="num">' + n + '</span><span class="lbl"></span></div>';
+    d.querySelector('.lbl').textContent = label + (edits[id] !== undefined ? ' (내가 고침)' : '');
+    if (editing) {
+      const ta = document.createElement('textarea'); ta.className = 'edit'; ta.value = cur();
+      const row = document.createElement('div'); row.className = 'row';
+      const ok = document.createElement('button'); ok.className = 'copy'; ok.textContent = '💾 저장';
+      ok.onclick = () => { edits[id] = ta.value; save('edits', edits); draw(false); };
+      const cancel = document.createElement('button'); cancel.className = 'ghost'; cancel.textContent = '취소';
+      cancel.onclick = () => draw(false);
+      d.append(ta); row.append(ok, cancel); d.append(row);
+      return;
+    }
+    const text = cur();
+    if (EDIT && /【|\[여기/.test(text)) {
+      const w = document.createElement('div'); w.className = 'warn';
+      w.textContent = '⚠️ 【 】 안의 내용을 내 것으로 바꿔 주세요. [✏️ 수정]을 누르세요.';
+      d.append(w);
+    }
+    const m = document.createElement('div'); m.className = 'msg'; m.textContent = text;
+    const b = document.createElement('button'); b.className = 'copy'; b.textContent = '📋 복사';
+    b.onclick = async () => {
+      await copyText(text);
+      b.textContent = '✅ 복사됨 — 붙여넣어 보내세요'; b.classList.add('done'); d.classList.add('sent');
+    };
+    d.append(m, b);
+    if (EDIT) {
+      const row = document.createElement('div'); row.className = 'row';
+      const e = document.createElement('button'); e.className = 'ghost'; e.textContent = '✏️ 수정';
+      e.onclick = () => draw(true);
+      row.append(e);
+      if (edits[id] !== undefined) {
+        const r = document.createElement('button'); r.className = 'ghost'; r.textContent = '↩︎ 샘플로 되돌리기';
+        r.onclick = () => { delete edits[id]; save('edits', edits); draw(false); };
+        row.append(r);
+      }
+      d.append(row);
+    }
+  }
+  draw(false);
+  return d;
+}
+
+function imageCard(oil) {
+  counter++;
+  const d = document.createElement('div');
+  d.className = 'box card';
+  d.innerHTML = '<div class="step"><span class="num">' + counter + '</span><span class="lbl"></span></div>';
+  d.querySelector('.lbl').textContent = oil.name + ' 이미지 (사진으로 먼저 보내세요)';
+  const w = document.createElement('div'); w.className = 'imgwrap';
+  const img = new Image(); img.src = oil.image; img.alt = oil.name + ' 이미지';
+  img.onerror = () => { w.innerHTML = '<div class="noimg">이미지 파일이 아직 없어요.</div>'; };
+  w.appendChild(img);
+  const note = document.createElement('div'); note.className = 'hint';
+  note.textContent = '이미지를 길게 누르거나(휴대폰) 오른쪽 클릭(컴퓨터)해서 복사·저장한 뒤 보내세요.';
+  d.append(w, note);
+  return d;
+}
+
+function render() {
+  out.innerHTML = ''; counter = 0;
+  if (!selected.length) { resetBtn.style.display = 'none'; return; }
+  const list = allOils();
+  selected.forEach(i => {
+    const o = list[i];
+    const t = document.createElement('div'); t.className = 'oiltitle'; t.textContent = '🌿 ' + o.name;
+    out.appendChild(t);
+    if (o.image) out.appendChild(imageCard(o));
+    o.parts.forEach((p, j) => out.appendChild(card((o.custom ? 'c:' : 'o:') + o.name + '|' + j, o.name + ' · ' + p.label, p.text)));
+    if (o.custom) {
+      const del = document.createElement('button'); del.className = 'ghost'; del.textContent = '🗑 이 항목 지우기';
+      del.onclick = () => {
+        if (!confirm(o.name + ' 항목을 지울까요?')) return;
+        custom = custom.filter(x => x.name !== o.name); save('custom', custom);
+        selected = []; buildChips(); render();
+      };
+      out.appendChild(del);
+    }
+  });
+  const c = document.createElement('div'); c.className = 'oiltitle'; c.textContent = '💌 마지막에 한 번만';
+  out.appendChild(c);
+  D.closing.forEach((p, j) => out.appendChild(card('closing|' + j, p.label, p.text)));
+  resetBtn.style.display = 'block';
+}
+
+resetBtn.onclick = render;
+
+if (EDIT) {
+  const a = document.getElementById('addBox');
+  a.innerHTML = '<div class="box add"><h2>➕ 내 오일·제품 글 추가</h2>' +
+    '<div class="hint" style="margin-bottom:8px">샘플에 없는 오일·제품은 여기서 내 글로 추가해요. 이 휴대폰(이 브라우저)에만 저장돼요.</div>' +
+    '<input id="addName" placeholder="이름 (예: 라벤더)">' +
+    '<textarea id="addText" placeholder="손님께 보낼 효능·활용법 글"></textarea>' +
+    '<button class="copy" id="addBtn">추가하기</button></div>';
+  document.getElementById('addBtn').onclick = () => {
+    const name = document.getElementById('addName').value.trim();
+    const text = document.getElementById('addText').value.trim();
+    if (!name || !text) { alert('이름과 글을 모두 적어 주세요.'); return; }
+    if (allOils().some(o => o.name === name)) { alert('같은 이름이 이미 있어요. 다른 이름으로 적어 주세요.'); return; }
+    custom.push({ name, custom: true, parts: [{ label: '내 글', text }] });
+    save('custom', custom);
+    document.getElementById('addName').value = ''; document.getElementById('addText').value = '';
+    buildChips();
+  };
+}
+
+buildChips();
+</script>
+</body>
+</html>
