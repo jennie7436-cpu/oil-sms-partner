@@ -41,6 +41,39 @@
 </style>
 </head>
 <body>
+<!--GATE-START-->
+<style>#pgate{position:fixed;inset:0;z-index:99999;background:#f6f7f4;display:flex;align-items:center;justify-content:center;padding:16px;font-family:'Pretendard','Noto Sans KR','Malgun Gothic',sans-serif;color:#24302a}#pgate .b{background:#fff;border-radius:14px;max-width:420px;width:100%;padding:24px;box-shadow:0 4px 24px rgba(0,0,0,.12)}#pgate h3{margin:0 0 8px;font-size:19px}#pgate p{margin:6px 0;font-size:14px;line-height:1.55}#pgate label{display:block;font-size:13px;font-weight:700;margin:12px 0 4px}#pgate input{width:100%;box-sizing:border-box;border:1px solid #cfd7d1;border-radius:8px;padding:10px;font-size:16px}#pgate button{margin-top:14px;width:100%;border:0;border-radius:10px;padding:12px;font-size:16px;font-weight:700;background:#4f7a65;color:#fff;cursor:pointer}#pgate button:disabled{opacity:.6}#pgate button.l{background:#eef2ef;color:#24302a;margin-top:8px}#pgate #gMsg{color:#c0392b;font-size:13px;min-height:18px}</style>
+<script>
+(function(){
+  var OPEN_HASHES=/*OPEN*/[]/*END*/;
+  var h=location.hash.replace('#',''); if(h && OPEN_HASHES.indexOf(h)>=0) return;
+  var SECRET='qt-7f3a9c-견적서-관리자', API='https://script.google.com/macros/s/AKfycbyBySsfc4BLMN6Y3mmD2rX9mz5JOSd3cCI5Jd1ffJjNtdRj20DU6JW0Nja3uJEYL-zf/exec', RCK='tools-rc.v1';
+  function hash53(str){var h1=0xdeadbeef,h2=0x41c6ce57;for(var i=0;i<str.length;i++){var ch=str.charCodeAt(i);h1=Math.imul(h1^ch,2654435761);h2=Math.imul(h2^ch,1597334677);}h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909);h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);return 4294967296*(2097151&h2)+(h1>>>0);}
+  function digits(s){return String(s||'').replace(/\D/g,'');}
+  function formsCode(m){return String(hash53(SECRET+'|forms|'+digits(m).replace(/^0+/,''))%1000000).padStart(6,'0');}
+  function rc(){try{return JSON.parse(localStorage.getItem(RCK)||'{}')||{};}catch(e){return{};}}
+  var r=rc(); if(r.name && r.id && r.code===formsCode(r.id)) return;
+  var d=document.createElement('div'); d.id='pgate';
+  d.innerHTML='<div class="b"><h3>🔐 파트너 회원 확인</h3><p>도테라 <b>성명</b>과 <b>회원번호</b>로 한 번만 확인하면 이 기기에서 계속 쓸 수 있어요. (다른 파트너 도구에서 확인했다면 자동으로 열려요)</p><label>성명</label><input id="gName" value="'+(r.name||'')+'"><label>도테라 회원번호</label><input id="gId" inputmode="numeric" value="'+(r.id||'')+'"><p id="gMsg" role="status"></p><button id="gAsk">확인 요청</button><details id="gBox" style="margin-top:12px"><summary style="font-size:13px">승인 코드를 받으셨나요?</summary><label>승인 코드 (6자리)</label><input id="gCode" inputmode="numeric" maxlength="6"><button class="l" id="gOk">코드로 확인</button></details></div>';
+  function mount(){document.body.appendChild(d); document.documentElement.style.overflow='hidden'; wire();}
+  function $(s){return d.querySelector(s);}
+  function say(t){$('#gMsg').textContent=t;}
+  function read(){var n=$('#gName').value.trim(),i=digits($('#gId').value); if(!n){say('성명을 넣어 주세요');return null;} if(i.length<4){say('회원번호를 숫자로 넣어 주세요');return null;} return{name:n,id:i};}
+  function accept(v){try{localStorage.setItem(RCK,JSON.stringify({name:v.name.replace(/\s/g,''),id:v.id,code:formsCode(v.id)}));}catch(e){} d.remove(); document.documentElement.style.overflow='';}
+  function ask(body){var c=new AbortController(),t=setTimeout(function(){c.abort();},20000);return fetch(API,{method:'POST',body:JSON.stringify(body),signal:c.signal,redirect:'follow'}).then(function(x){clearTimeout(t);if(!x.ok)throw 0;return x.json();});}
+  function wire(){
+    $('#gAsk').onclick=function(){var v=read();if(!v)return;var b=$('#gAsk');b.disabled=true;say('명단에서 확인하고 있어요… (최대 20초)');
+      ask({action:'forms',memberNo:v.id,name:v.name}).then(function(x){
+        if(x&&x.ok&&x.code===formsCode(v.id)) accept(v);
+        else if(x&&x.reason==='pending'){say('명단에서 확인되지 않아 승인 요청을 올렸어요. 승인되면 다시 [확인 요청]을 눌러 주세요.');$('#gBox').open=true;}
+        else say('확인하지 못했어요 ('+((x&&x.reason)||'응답 오류')+'). 잠시 후 다시 해 주세요.');
+      }).catch(function(){say('연결이 안 돼요. 인터넷을 확인하고 다시 눌러 주세요. 승인 코드를 받았다면 아래에 넣어 주세요.');$('#gBox').open=true;}).then(function(){b.disabled=false;});};
+    $('#gOk').onclick=function(){var v=read();if(!v)return;if(digits($('#gCode').value)===formsCode(v.id)) accept(v); else say('코드가 이 회원번호와 맞지 않아요');};
+  }
+  if(document.body) mount(); else document.addEventListener('DOMContentLoaded',mount);
+})();
+</script>
+<!--GATE-END-->
 <div class="wrap">
   <h1>🌿 도테라 오일/제품 문자 도우미</h1>
   <div class="sub">고객이 산 오일·제품을 고르면, 보낼 순서대로 문자가 나와요. 위에서부터 <b>[복사]</b>를 누르고 문자 앱에 붙여넣어 보내세요.</div>
