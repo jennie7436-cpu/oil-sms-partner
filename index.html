@@ -94,6 +94,7 @@
 
 <script src="오일글.js"></script>
 <script src="오일글-자동.js"></script>
+<script src="이키세-글.js"></script>
 <script>
 const D = window.SMS_DATA;
 const EDIT = !!D.editable;
@@ -117,7 +118,7 @@ if (D.notice) {
 }
 
 function groupOf(o) { return o.group || (o.custom ? '내가 추가한 것' : '싱글 오일'); }
-const GROUP_ORDER = ['싱글 오일', '블렌딩 오일·제품', '내가 추가한 것'];
+const GROUP_ORDER = ['싱글 오일', '블렌딩 오일·제품', '이키세 화장품', '내가 추가한 것'];
 
 function updatePicked() {
   const list = allOils();
